@@ -126,8 +126,29 @@ main#view { flex: 1; overflow-y: auto; padding-bottom: calc(var(--nav-h) + var(-
   background: var(--surface); font-family: inherit; font-size: 14px; color: var(--text);
   resize: none; outline: none; transition: border-color 0.15s;
 }
+.daily-note-textarea.session-notes { min-height: 120px; }
 .daily-note-textarea:focus { border-color: var(--primary); }
 .saved-hint { font-size: 11px; color: var(--text-muted); margin-top: 4px; min-height: 16px; }
+
+/* ── Session export actions ───────────────────────────────── */
+.session-actions {
+  display: flex; gap: 10px;
+  padding: 12px 16px 0;
+  margin-bottom: 80px;
+}
+.btn-session-export {
+  flex: 1; padding: 11px 0;
+  background: var(--primary); color: #fff;
+  border: none; border-radius: var(--radius);
+  font-size: 14px; font-weight: 600; cursor: pointer;
+  transition: opacity 0.15s;
+}
+.btn-session-export:active { opacity: .8; }
+.btn-session-share {
+  background: none;
+  border: 1.5px solid var(--primary);
+  color: var(--primary);
+}
 
 /* ── FAB ──────────────────────────────────────────────────── */
 .fab {
@@ -321,15 +342,53 @@ main#view { flex: 1; overflow-y: auto; padding-bottom: calc(var(--nav-h) + var(-
 }
 .range-pill.selected { border-color: var(--primary); background: var(--primary-lt); color: var(--primary); }
 
-.preview-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.preview-table th { text-align: left; padding: 8px 10px; background: var(--bg); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); border-bottom: 2px solid var(--border); }
-.preview-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
-.preview-table tr:last-child td { border-bottom: none; }
-
-.report-day-header td { font-weight: 700; font-size: 13px; padding-top: 14px; color: var(--primary); background: var(--primary-lt); }
-
-.note-row { background: #fffbeb; }
-.note-row td { font-style: italic; color: #92400e; font-size: 12px; }
+/* ── Report day cards (replaces horizontal table) ─────────── */
+.report-day-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+.report-day-heading {
+  background: var(--primary-lt);
+  color: var(--primary);
+  font-weight: 700;
+  font-size: 13px;
+  padding: 8px 12px;
+}
+.report-activity-item {
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+}
+.report-activity-item:first-of-type { border-top: none; }
+.report-item-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 5px;
+}
+.report-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+.report-item-note {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 4px;
+  line-height: 1.5;
+}
+.report-incident-item { background: #fff5f5; }
+.report-incident-item .report-item-name { color: var(--danger, #ef4444); }
+.report-session-note {
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  font-style: italic;
+  color: #92400e;
+  background: #fffbeb;
+}
 
 .section-heading { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); margin-bottom: 10px; margin-top: 4px; }
 
@@ -381,8 +440,196 @@ main#view { flex: 1; overflow-y: auto; padding-bottom: calc(var(--nav-h) + var(-
 }
 .profile-edit-panel.hidden { display: none; }
 
+/* ── Targets panel ────────────────────────────────────────── */
+.targets-section-label {
+  font-size: 12px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .05em; color: var(--text-muted);
+  padding: 10px 0 6px; text-align: center;
+}
+.targets-panel { padding-top: 4px; }
+.targets-panel.hidden { display: none; }
+.targets-panel > .text-muted { text-align: center; }
+.targets-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.target-field {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  width: 80px;
+}
+.target-label { font-size: 11px; font-weight: 600; color: var(--text-muted); text-align: center; }
+
 /* ── Utility ──────────────────────────────────────────────── */
 .mt-8 { margin-top: 8px; }
 .mt-16 { margin-top: 16px; }
+
+/* ── Meta chips (energy, prompt) ─────────────────────────── */
+.chip-meta {
+  background: var(--surface-alt, #f1f5f9);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+.chip-prompt { color: #7c3aed; background: #ede9fe; }
+
+/* ── Incident card ────────────────────────────────────────── */
+.card-incident {
+  border-left: 3px solid var(--danger, #ef4444);
+}
+.incident-type-label {
+  color: var(--danger, #ef4444);
+  font-weight: 700;
+}
+.incident-title { color: var(--danger, #ef4444); }
+
+/* ── Log incident secondary button ───────────────────────── */
+.btn-log-incident {
+  display: block;
+  width: calc(100% - 32px);
+  margin: 8px 16px 0;
+  padding: 10px;
+  background: none;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  color: var(--danger, #ef4444);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+}
 .text-muted { color: var(--text-muted); font-size: 13px; }
 .divider { height: 1px; background: var(--border); margin: 16px 0; }
+
+/* ── Session goals ────────────────────────────────────────── */
+.goals-section {
+  padding: 12px 16px 0;
+}
+.goals-heading {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 8px;
+}
+.goal-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--surface-alt, #f8fafc);
+  border-radius: var(--radius);
+  margin-bottom: 8px;
+  position: relative;
+}
+.goal-text {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  padding-right: 28px;
+}
+.goal-outcomes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.goal-outcome-chip {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 20px;
+  border: 1.5px solid;
+  background: none;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.goal-row .del-goal-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  font-size: 14px;
+}
+.goals-add-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 4px;
+  margin-bottom: 8px;
+}
+.goals-input-wrap {
+  flex: 1;
+  position: relative;
+}
+.goals-input {
+  width: 100%;
+  box-sizing: border-box;
+}
+.btn-goals-add {
+  padding: 10px 14px;
+  background: var(--primary, #4f46e5);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.goals-suggestions {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  right: 0;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 12px rgba(0,0,0,.12);
+  z-index: 100;
+  max-height: 180px;
+  overflow-y: auto;
+}
+.goals-suggestions.hidden { display: none; }
+.goals-suggestion-item {
+  padding: 10px 14px;
+  font-size: 14px;
+  color: var(--text);
+  cursor: pointer;
+  border-bottom: 1px solid var(--border);
+}
+.goals-suggestion-item:last-child { border-bottom: none; }
+.goals-suggestion-item:hover { background: var(--surface-alt, #f1f5f9); }
+
+/* ── Report goals block ───────────────────────────────────── */
+.report-goals-block {
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  background: var(--surface-alt, #f8fafc);
+  border-radius: var(--radius);
+  border-left: 3px solid var(--primary, #4f46e5);
+}
+.report-goal-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+}
+.report-goal-text {
+  font-size: 13px;
+  color: var(--text);
+  flex: 1;
+}
+.report-goal-outcome {
+  font-size: 11px;
+  font-weight: 600;
+  border: 1.5px solid;
+  border-radius: 20px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}

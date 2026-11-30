@@ -1,11 +1,12 @@
 // weekly.js — weekly view (mobile-first vertical rows)
 
-import { getDay } from '../store.js';
+import { getDay, getActiveProfile, getIncidentsInRange, getGoalsInRange } from '../store.js';
 import { CATEGORY_LABELS } from '../data.js';
 import { navigate } from '../app.js';
 import { jumpToDate } from './daily.js';
 import { toDateStr } from '../store.js';
-import { getWeekCoverage, countForCategory, CAT_SHORT } from '../utils/coverage.js';
+import { getWeekCoverage, countForCategory, CAT_SHORT, getTargets } from '../utils/coverage.js';
+import { buildRangePDF, shareOrDownload } from '../lib/pdf.js';
 
 const DAY_NAMES = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 
@@ -32,32 +33,33 @@ function getMonday(d) {
   return date;
 }
 
-function buildRing(catKey, count) {
+function buildRing(catKey, count, target) {
   const color = CAT_COLORS[catKey] || '#94a3b8';
   const grey  = '#e4e7ec';
   const r = 17, cx = 22, cy = 22;
   const circumference = 2 * Math.PI * r;
 
+  // Progress fraction: 0 → grey, partial → partial arc, >= target → full arc
+  const fraction = target > 0 ? Math.min(count / target, 1) : (count > 0 ? 1 : 0);
+  const met = count >= target;
+
   let strokeDash, strokeColor, fillColor;
   if (count === 0) {
-    strokeDash  = `${circumference} ${circumference}`;
+    strokeDash  = `0 ${circumference}`;
     strokeColor = grey;
     fillColor   = 'none';
-  } else if (count === 1) {
-    strokeDash  = `${circumference * 0.55} ${circumference}`;
-    strokeColor = color;
-    fillColor   = 'none';
   } else {
-    strokeDash  = `${circumference} ${circumference}`;
+    strokeDash  = `${circumference * fraction} ${circumference}`;
     strokeColor = color;
-    fillColor   = color + '22';
+    fillColor   = met ? color + '22' : 'none';
   }
 
   const coveredClass = count > 0 ? ' covered' : '';
-  const title = `${CATEGORY_LABELS[catKey]}: ${count} activit${count === 1 ? 'y' : 'ies'} this week`;
+  const metClass     = met ? ' target-met' : (count > 0 ? ' target-partial' : '');
+  const title = `${CATEGORY_LABELS[catKey]}: ${count}/${target} this week`;
 
   return `
-    <div class="coverage-ring${coveredClass}" title="${title}">
+    <div class="coverage-ring${coveredClass}${metClass}" title="${title}">
       <svg viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
         <circle cx="${cx}" cy="${cy}" r="${r}" stroke="${grey}" stroke-width="4" fill="none"/>
         <circle cx="${cx}" cy="${cy}" r="${r}"
@@ -68,10 +70,10 @@ function buildRing(catKey, count) {
           stroke-linecap="round"
           transform="rotate(-90 ${cx} ${cy})"
         />
-        ${count >= 2
+        ${count >= target && target > 0
+          ? `<text x="${cx}" y="${cy+1}" text-anchor="middle" dominant-baseline="middle" font-size="10" font-weight="700" fill="${color}">✓</text>`
+          : count > 0
           ? `<text x="${cx}" y="${cy+1}" text-anchor="middle" dominant-baseline="middle" font-size="11" font-weight="700" fill="${color}">${count}</text>`
-          : count === 1
-          ? `<circle cx="${cx}" cy="${cy}" r="3" fill="${color}"/>`
           : ''
         }
       </svg>
@@ -95,8 +97,12 @@ function buildWeekly() {
   const covered     = getWeekCoverage(weekDayData);
   const coveredCount = covered.size;
 
+  const profile = getActiveProfile();
+  const targets = getTargets(profile);
+  const metCount = Object.keys(targets).filter(k => countForCategory(weekDayData, k) >= targets[k]).length;
+
   const allRings = Object.keys(CAT_COLORS).map(key =>
-    buildRing(key, countForCategory(weekDayData, key))
+    buildRing(key, countForCategory(weekDayData, key), targets[key])
   );
   const rings = `
     <div class="coverage-row-line">${allRings.slice(0, 6).join('')}</div>
@@ -145,11 +151,16 @@ function buildWeekly() {
     </div>
 
     <div class="coverage-section">
-      <div class="coverage-heading">${coveredCount}/11 categories this week</div>
+      <div class="coverage-heading">${metCount}/11 targets met this week</div>
       <div class="coverage-row">${rings}</div>
     </div>
 
     <div class="week-rows">${rows}</div>
+
+    <div class="session-actions">
+      <button class="btn-session-export" id="btn-export-pdf">Export PDF</button>
+      <button class="btn-session-export btn-session-share" id="btn-share">Share</button>
+    </div>
   `;
 }
 
@@ -170,6 +181,31 @@ function attachWeeklyEvents(container) {
       navigate('daily');
     });
   });
+
+  function buildAndExport(share) {
+    const days = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(weekStart);
+      d.setDate(d.getDate() + i);
+      days.push({ date: toDateStr(d), ...getDay(toDateStr(d)) });
+    }
+    const startStr   = toDateStr(weekStart);
+    const endDate    = new Date(weekStart); endDate.setDate(endDate.getDate() + 6);
+    const endStr     = toDateStr(endDate);
+    const rangeLabel = `${days[0].date} to ${days[6].date}`;
+    const profile    = getActiveProfile();
+    const targets    = getTargets(profile);
+    const incidents  = getIncidentsInRange(startStr, endStr);
+    const goalDays   = getGoalsInRange(startStr, endStr);
+    const doc        = buildRangePDF(days, profile, rangeLabel, targets, incidents, goalDays);
+    const name       = (profile.name || 'Client').replace(/\s+/g, '-');
+    const filename   = `SessionNotes-${name}-week-${startStr}.pdf`;
+    if (share) shareOrDownload(doc, filename);
+    else doc.save(filename);
+  }
+
+  container.querySelector('#btn-export-pdf')?.addEventListener('click', () => buildAndExport(false));
+  container.querySelector('#btn-share')?.addEventListener('click',      () => buildAndExport(true));
 }
 
 function fmtDur(m) {

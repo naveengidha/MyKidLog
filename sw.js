@@ -1,4 +1,4 @@
-const CACHE = 'kidlog-v1';
+const CACHE = 'kidlog-v13';
 
 const STATIC = [
   '.',
@@ -14,6 +14,7 @@ const STATIC = [
   'js/views/report.js',
   'js/views/profiles.js',
   'js/views/log.js',
+  'js/views/incident.js',
 ];
 
 self.addEventListener('install', e => {

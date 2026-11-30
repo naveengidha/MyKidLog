@@ -2,9 +2,9 @@
 
 import {
   getProfiles, getActiveProfileId, setActiveProfileId,
-  createProfile, updateProfile, deleteProfile
+  createProfile, updateProfile, deleteProfile, DEFAULT_TARGETS
 } from '../store.js';
-import { navigate } from '../app.js';
+import { CATEGORY_LABELS } from '../data.js';
 
 export function renderProfiles(container) {
   container.innerHTML = buildProfiles();
@@ -33,7 +33,7 @@ function buildProfiles() {
     const isActive = p.id === activeId;
     const age = calcAge(p.dob);
     return `
-      <div class="profile-card${isActive ? ' active' : ''}" data-id="${p.id}">
+      <div class="profile-card${isActive ? ' active' : ''}" data-id="${p.id}" style="cursor:pointer">
         <div class="profile-card-left">
           <div class="profile-avatar-circle" style="background:${escHtml(p.color)}">${escHtml(initials(p.name))}</div>
           <div>
@@ -44,7 +44,6 @@ function buildProfiles() {
         </div>
         <div class="profile-card-right">
           ${isActive ? `<span class="active-badge">Active</span>` : `<button class="btn-switch" data-id="${p.id}">Switch</button>`}
-          <button class="profile-menu-btn" data-id="${p.id}" title="Edit / Delete">⋯</button>
         </div>
       </div>
       <div class="profile-edit-panel hidden" id="edit-${p.id}">
@@ -54,6 +53,20 @@ function buildProfiles() {
         <label class="field-label">Date of birth
           <input type="date" class="text-input edit-dob" data-id="${p.id}" value="${escHtml(p.dob || '')}" />
         </label>
+        <div class="targets-section-label">Weekly targets</div>
+        <div class="targets-panel" id="targets-${p.id}">
+          <p class="text-muted" style="font-size:12px;margin:0 0 10px">Sessions per week per category. Leave blank to use the default.</p>
+          <div class="targets-grid">
+            ${Object.entries(CATEGORY_LABELS).map(([key, label]) => {
+              const val = p.targets?.[key];
+              return `<label class="target-field">
+                <span class="target-label">${escHtml(label)}</span>
+                <input type="number" min="0" max="99" class="text-input target-input" data-id="${p.id}" data-cat="${key}"
+                  value="${val != null ? val : ''}" placeholder="${DEFAULT_TARGETS[key]}" style="width:60px;text-align:center;padding:6px 4px" />
+              </label>`;
+            }).join('')}
+          </div>
+        </div>
         <div style="display:flex;gap:8px;margin-top:4px">
           <button class="btn-secondary edit-save" data-id="${p.id}" style="flex:1">Save</button>
           <button class="btn-secondary edit-delete" data-id="${p.id}" style="flex:1;color:var(--danger);border-color:var(--danger)">Delete</button>
@@ -92,7 +105,7 @@ function buildProfiles() {
     <div style="padding:16px">
       <div class="section-heading">About this app</div>
       <p class="text-muted" style="line-height:1.6">
-        KidLog stores all data locally on this device. Nothing is sent to any server.
+        Session Notes stores all data locally on this device. Nothing is sent to any server.
         It is not a clinical or diagnostic tool.
       </p>
     </div>
@@ -105,15 +118,14 @@ function attachProfilesEvents(container) {
     btn.addEventListener('click', e => {
       e.stopPropagation();
       setActiveProfileId(btn.dataset.id);
-      navigate('daily');
+      renderProfiles(container);
     });
   });
 
-  // Toggle edit panel
-  container.querySelectorAll('.profile-menu-btn').forEach(btn => {
-    btn.addEventListener('click', e => {
-      e.stopPropagation();
-      const panel = container.querySelector(`#edit-${btn.dataset.id}`);
+  // Tap card → toggle edit panel
+  container.querySelectorAll('.profile-card').forEach(card => {
+    card.addEventListener('click', () => {
+      const panel = container.querySelector(`#edit-${card.dataset.id}`);
       panel?.classList.toggle('hidden');
     });
   });
@@ -124,7 +136,19 @@ function attachProfilesEvents(container) {
       const name = container.querySelector(`.edit-name[data-id="${btn.dataset.id}"]`).value.trim();
       const dob  = container.querySelector(`.edit-dob[data-id="${btn.dataset.id}"]`).value;
       if (!name) return;
-      updateProfile(btn.dataset.id, { name, dob });
+
+      // Collect targets — only store keys that differ from blank (user entered something)
+      const targetInputs = container.querySelectorAll(`.target-input[data-id="${btn.dataset.id}"]`);
+      let targets = null;
+      targetInputs.forEach(input => {
+        const v = input.value.trim();
+        if (v !== '') {
+          if (!targets) targets = {};
+          targets[input.dataset.cat] = Math.max(0, parseInt(v, 10) || 0);
+        }
+      });
+
+      updateProfile(btn.dataset.id, { name, dob, targets });
       renderProfiles(container);
     });
   });
@@ -148,7 +172,7 @@ function attachProfilesEvents(container) {
     if (!name) { container.querySelector('#new-name').focus(); return; }
     const dob = container.querySelector('#new-dob').value;
     createProfile(name, dob);
-    import('../app.js').then(m => m.navigate('daily'));
+    renderProfiles(container);
   });
 }
 

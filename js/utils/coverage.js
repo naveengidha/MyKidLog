@@ -1,6 +1,19 @@
 // coverage.js — week coverage logic, no DOM
 
 import { CATEGORY_LABELS, ACTIVITIES } from '../data.js';
+import { DEFAULT_TARGETS } from '../store.js';
+
+// Returns the effective weekly targets for a profile.
+// Any key set on profile.targets overrides the default; missing keys fall back.
+export function getTargets(profile) {
+  const overrides = profile?.targets || {};
+  const result = {};
+  for (const key of Object.keys(DEFAULT_TARGETS)) {
+    const v = overrides[key];
+    result[key] = (typeof v === 'number' && v >= 0) ? v : DEFAULT_TARGETS[key];
+  }
+  return result;
+}
 
 // Returns Set of category keys covered across the given array of day objects
 export function getWeekCoverage(weekDays) {

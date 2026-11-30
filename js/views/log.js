@@ -1,7 +1,14 @@
 // log.js — add/edit activity bottom sheet
 
 import { ACTIVITIES, CATEGORY_LABELS } from '../data.js';
-import { addActivity, updateActivity, getCustomActivities, saveCustomActivity } from '../store.js';
+import { addActivity, updateActivity, getCustomActivities, saveCustomActivity, updateCustomActivity } from '../store.js';
+
+const PROMPT_LEVELS = [
+  { value: 'independent', label: 'Independent' },
+  { value: 'verbal',      label: 'Verbal' },
+  { value: 'gestural',    label: 'Gestural' },
+  { value: 'physical',    label: 'Physical' },
+];
 
 let onDone = null;
 let editMode = false;
@@ -37,6 +44,12 @@ function buildSheet(a) {
   const noteVal     = (!isNudge && a?.note)      || '';
   // Pre-fill search with category label so the list filters automatically
   const searchVal   = isNudge ? (a._prefillLabel || '') : (a?.name || '');
+
+  const selectedPrompt = (!isNudge && a?.promptLevel) || '';
+
+  const promptPicks = PROMPT_LEVELS.map(p =>
+    `<button class="chip-pick prompt-pick${p.value === selectedPrompt ? ' selected' : ''}" data-prompt="${p.value}">${p.label}</button>`
+  ).join('');
 
   const presetDurations = [15, 30, 45, 60, 90, 120];
   const isPreset = presetDurations.includes(selectedDur);
@@ -83,6 +96,10 @@ function buildSheet(a) {
       <div class="energy-picker">${engPicks}</div>
     </label>
 
+    <label class="field-label">Prompt level
+      <div class="chip-picker">${promptPicks}</div>
+    </label>
+
     <label class="field-label">Note (optional)
       <input type="text" class="text-input" id="act-note"
         placeholder="e.g. needed lots of prompting, loved it"
@@ -104,8 +121,9 @@ function attachSheetEvents(sheet, dateStr, existing) {
     ? (lib.find(x => x.name === existing.name)?.id || null)
     : null;
   let selectedCategories = (!isNudge && existing?.categories) || [];
-  let selectedDur = (!isNudge && existing?.duration) || 30;
-  let selectedEng = (!isNudge && existing?.energy)   || 0;
+  let selectedDur = (!isNudge && existing?.duration)    || 30;
+  let selectedEng = (!isNudge && existing?.energy)      || 0;
+  let selectedPrompt = (!isNudge && existing?.promptLevel) || '';
 
   const searchEl  = sheet.querySelector('#act-search');
   const listEl    = sheet.querySelector('#act-list');
@@ -146,14 +164,17 @@ function attachSheetEvents(sheet, dateStr, existing) {
     selectedActivityId = id;
     const act = allActivities().find(a => a.id === id);
     if (act) {
-      selectedCategories = act.categories;
+      selectedCategories = [...act.categories];
       selectedDur = act.defaultDuration || selectedDur;
       searchEl.value = act.name;
-      // reflect duration in chips / custom field
       syncDurationUI(selectedDur);
     }
     tagsEl.innerHTML = categoryTags(selectedCategories);
     renderList(searchEl.value);
+    // Show category picker for custom activities so categories can be adjusted
+    if (act?.custom) {
+      renderCategoryPicker();
+    }
   }
 
   function syncDurationUI(dur) {
@@ -216,6 +237,11 @@ function attachSheetEvents(sheet, dateStr, existing) {
   }
 
   renderList('');
+  // If opening in edit mode on a custom activity, show category picker immediately
+  if (selectedActivityId) {
+    const act = allActivities().find(a => a.id === selectedActivityId);
+    if (act?.custom) renderCategoryPicker();
+  }
   updateSaveBtn();
 
   searchEl.addEventListener('input', () => {
@@ -260,6 +286,16 @@ function attachSheetEvents(sheet, dateStr, existing) {
     });
   });
 
+  // Prompt level
+  sheet.querySelectorAll('.prompt-pick').forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectedPrompt = selectedPrompt === btn.dataset.prompt ? '' : btn.dataset.prompt;
+      sheet.querySelectorAll('.prompt-pick').forEach(b => {
+        b.classList.toggle('selected', b.dataset.prompt === selectedPrompt);
+      });
+    });
+  });
+
   // Close
   sheet.querySelector('#sheet-close').addEventListener('click', closeSheet);
   document.getElementById('log-overlay').addEventListener('click', e => {
@@ -285,6 +321,12 @@ function attachSheetEvents(sheet, dateStr, existing) {
         defaultDuration: finalDur,
         custom: true,
       });
+    } else if (selectedActivityId) {
+      // If a custom activity's categories were edited, persist the change to the library
+      const act = allActivities().find(a => a.id === selectedActivityId);
+      if (act?.custom) {
+        updateCustomActivity(selectedActivityId, { categories: selectedCategories });
+      }
     }
 
     const activity = {
@@ -292,6 +334,7 @@ function attachSheetEvents(sheet, dateStr, existing) {
       categories: selectedCategories,
       duration:   finalDur,
       energy:     selectedEng,
+      promptLevel: selectedPrompt || null,
       note:       sheet.querySelector('#act-note').value.trim(),
     };
 

@@ -1,7 +1,7 @@
 {
-  "name": "KidLog",
-  "short_name": "KidLog",
-  "description": "Activity tracker for kids — log, review, and share with therapists",
+  "name": "Session Notes",
+  "short_name": "Session Notes",
+  "description": "BI session logging — activities, goals, incidents, and reports",
   "start_url": ".",
   "display": "standalone",
   "background_color": "#f8f9fb",
